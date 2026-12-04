@@ -19,8 +19,8 @@ updates:
       # Remove after the ESM migration (TECHOPS-329, PR #145).
       - dependency-name: "@actions/*"
         update-types: ["version-update:semver-major"]
-      # typescript-eslint (<6.1) and ts-jest (<7) don't support TypeScript 7, so the bump breaks npm ci.
-      # Remove once both support the next major (TECHOPS-1869).
+      # TypeScript 7 breaks npm ci: typescript-eslint supports TypeScript <6.1, ts-jest <7.
+      # Remove once both support TypeScript 7 (TECHOPS-1869).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
