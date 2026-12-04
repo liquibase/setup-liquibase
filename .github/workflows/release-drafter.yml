@@ -180,10 +180,10 @@ jobs:
           if [ -n "${GITHUB_HEAD_REF}" ]; then
             branch_name=${GITHUB_HEAD_REF}
           else
-            branch_name=${{ github.ref_name }}
+            branch_name=${GITHUB_REF_NAME}
           fi
-          modified_branch_name=$(echo $branch_name | tr '/' '_')
-          echo "thisBranchName=$modified_branch_name" >> $GITHUB_ENV
+          modified_branch_name=$(echo "$branch_name" | tr '/' '_')
+          echo "thisBranchName=$modified_branch_name" >> "$GITHUB_ENV"
           echo "Branch name: $modified_branch_name"
 
       - name: Get latest merge SHA
@@ -200,17 +200,27 @@ jobs:
           echo "timeStamp=${timeStamp}" >> $GITHUB_ENV
           echo "Timestamp: $timeStamp"
 
+      # Inputs reach the script through env, never through ${{ }} in the script body:
+      # GitHub expands ${{ }} before bash parses the script, so the value would run as code.
       - name: Set version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
           else
             # Get version from package.json if not provided
             VERSION=$(node -p "require('./package.json').version")
           fi
           VERSION=${VERSION#v}
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          # VERSION is written to GITHUB_ENV and reused in later steps, so reject anything
+          # that is not X.Y.Z or X.Y.Z-prerelease before it gets there.
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Release version: $VERSION"
 
       - name: Install dependencies
@@ -301,8 +311,8 @@ jobs:
           echo "Current SHA: $CURRENT_SHA"
           
           # Generate changelog content
-          cat > /tmp/changelog_entry.md << 'EOF'
-          ## What's Changed in v${{ env.VERSION }}
+          cat > /tmp/changelog_entry.md << EOF
+          ## What's Changed in v${VERSION}
           
           ### 🚀 Features
           EOF
@@ -362,7 +372,7 @@ jobs:
           echo '```yaml' >> /tmp/changelog_entry.md
           echo 'steps:' >> /tmp/changelog_entry.md
           echo '  - name: Setup Liquibase' >> /tmp/changelog_entry.md
-          echo '    uses: liquibase/setup-liquibase@v${{ env.VERSION }}' >> /tmp/changelog_entry.md
+          echo "    uses: liquibase/setup-liquibase@v${VERSION}" >> /tmp/changelog_entry.md
           echo '    with:' >> /tmp/changelog_entry.md
           echo '      version: '"'"'4.32.0'"'"'' >> /tmp/changelog_entry.md
           echo '      edition: '"'"'community'"'"'' >> /tmp/changelog_entry.md
@@ -372,10 +382,10 @@ jobs:
           echo "" >> /tmp/changelog_entry.md
           echo "---" >> /tmp/changelog_entry.md
           echo "**Build Information:**" >> /tmp/changelog_entry.md
-          echo "- **Commit**: ${{ env.latestMergeSha }}" >> /tmp/changelog_entry.md
-          echo "- **Branch**: ${{ env.thisBranchName }}" >> /tmp/changelog_entry.md
-          echo "- **Build**: #${{ github.run_number }}" >> /tmp/changelog_entry.md
-          echo "- **Timestamp**: ${{ env.timeStamp }}" >> /tmp/changelog_entry.md
+          echo "- **Commit**: ${latestMergeSha}" >> /tmp/changelog_entry.md
+          echo "- **Branch**: ${thisBranchName}" >> /tmp/changelog_entry.md
+          echo "- **Build**: #${GITHUB_RUN_NUMBER}" >> /tmp/changelog_entry.md
+          echo "- **Timestamp**: ${timeStamp}" >> /tmp/changelog_entry.md
           
           # Update main CHANGELOG.md
           if [ -f CHANGELOG.md ]; then
@@ -393,7 +403,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
         run: |
-          echo "Looking for the latest draft release to update with version: v${{ env.VERSION }}"
+          echo "Looking for the latest draft release to update with version: v${VERSION}"
           
           # Find the most recent draft release
           LATEST_DRAFT=$(gh release list --limit 50 --json tagName,name,isDraft,createdAt | jq -r '.[] | select(.isDraft == true) | [.createdAt, .tagName] | @tsv' | sort -r | head -1 | cut -f2)
@@ -401,7 +411,7 @@ jobs:
           if [ -n "$LATEST_DRAFT" ] && [ "$LATEST_DRAFT" != "null" ]; then
             echo "Found latest draft release with tag: $LATEST_DRAFT"
             
-            NEW_TAG="v${{ env.VERSION }}"
+            NEW_TAG="v${VERSION}"
             echo "Will update draft release to tag: $NEW_TAG"
             
             # Check if the target tag already exists as a published release
@@ -416,7 +426,7 @@ jobs:
             # Update the draft release with new tag, title and changelog content
             echo "Updating draft release from $LATEST_DRAFT to $NEW_TAG"
             CHANGELOG_CONTENT=$(cat /tmp/changelog_entry.md)
-            gh release edit "$LATEST_DRAFT" --tag "$NEW_TAG" --title "v${{ env.VERSION }}" --notes "$CHANGELOG_CONTENT"
+            gh release edit "$LATEST_DRAFT" --tag "$NEW_TAG" --title "v${VERSION}" --notes "$CHANGELOG_CONTENT"
             
             echo "tag_name=$NEW_TAG" >> $GITHUB_OUTPUT
             
@@ -435,9 +445,10 @@ jobs:
         if: steps.find-draft.outputs.outcome == 'success' && github.event.inputs.publish_release == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
+          TAG_NAME: ${{ steps.find-draft.outputs.tag_name }}
         run: |
-          echo "Publishing draft release: ${{ steps.find-draft.outputs.tag_name }}"
-          gh release edit "${{ steps.find-draft.outputs.tag_name }}" --draft=false
+          echo "Publishing draft release: $TAG_NAME"
+          gh release edit "$TAG_NAME" --draft=false
 
       - name: Create New Release (Fallback)
         if: steps.find-draft.outputs.outcome == 'create_new'
@@ -469,7 +480,7 @@ jobs:
             echo "Changes detected in CHANGELOG.md, committing..."
             
             # Pull latest changes to avoid non-fast-forward issues
-            git pull origin ${{ github.ref_name }} --rebase || true
+            git pull origin "$GITHUB_REF_NAME" --rebase || true
             
             # Add files that exist
             git add CHANGELOG.md
@@ -485,16 +496,16 @@ jobs:
             fi
             
             # Commit and push
-            git commit -m "chore: update changelog for v${{ env.VERSION }}"
+            git commit -m "chore: update changelog for v${VERSION}"
             
             # Push with retry mechanism
             for i in {1..3}; do
-              if git push origin ${{ github.ref_name }}; then
+              if git push origin "$GITHUB_REF_NAME"; then
                 echo "✅ Successfully pushed changelog updates"
                 break
               else
                 echo "Push attempt $i failed, retrying..."
-                git pull origin ${{ github.ref_name }} --rebase
+                git pull origin "$GITHUB_REF_NAME" --rebase
                 sleep 2
               fi
             done
@@ -502,26 +513,32 @@ jobs:
 
       - name: Generate Build Summary
         if: always()
+        env:
+          FIND_DRAFT_OUTCOME: ${{ steps.find-draft.outputs.outcome }}
+          FIND_DRAFT_URL: ${{ steps.find-draft.outputs.html_url }}
+          CREATE_RELEASE_OUTCOME: ${{ steps.create-release.outcome }}
+          CREATE_RELEASE_URL: ${{ steps.create-release.outputs.html_url }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           # Determine release status
-          if [ "${{ steps.find-draft.outputs.outcome }}" == "success" ]; then
-            if [ "${{ github.event.inputs.publish_release }}" == "true" ]; then
+          if [ "$FIND_DRAFT_OUTCOME" == "success" ]; then
+            if [ "$PUBLISH_RELEASE" == "true" ]; then
               RELEASE_METHOD="✅ Published from existing draft release"
               RELEASE_STATUS="published"
             else
               RELEASE_METHOD="✅ Updated existing draft release"
               RELEASE_STATUS="draft"
             fi
-            RELEASE_URL="${{ steps.find-draft.outputs.html_url }}"
-          elif [ "${{ steps.create-release.outcome }}" == "success" ]; then
-            if [ "${{ github.event.inputs.publish_release }}" == "true" ]; then
+            RELEASE_URL="$FIND_DRAFT_URL"
+          elif [ "$CREATE_RELEASE_OUTCOME" == "success" ]; then
+            if [ "$PUBLISH_RELEASE" == "true" ]; then
               RELEASE_METHOD="✅ Created and published new release"
               RELEASE_STATUS="published"
             else
               RELEASE_METHOD="✅ Created new draft release"
               RELEASE_STATUS="draft"
             fi
-            RELEASE_URL="${{ steps.create-release.outputs.html_url }}"
+            RELEASE_URL="$CREATE_RELEASE_URL"
           else
             RELEASE_METHOD="❌ Failed to create/update release"
             RELEASE_URL="N/A"
@@ -538,7 +555,7 @@ jobs:
           | **Release Action** | ${RELEASE_METHOD} |
           | **Release Status** | ${RELEASE_STATUS} |
           | **Release URL** | [View Release](${RELEASE_URL}) |
-          | **Version** | v${{ env.VERSION }} |
+          | **Version** | v${VERSION} |
 
           ## Build Matrix Results
           | Platform | Status |
@@ -552,12 +569,12 @@ jobs:
           |---------------|--------|
           | **Action Build** | ✅ dist/ and lib/ updated |
           | **Distribution Files** | ✅ dist/index.js and dist/index.js.map uploaded |
-          | **Changelog** | ✅ CHANGELOG.md updated with v${{ env.VERSION }} |
+          | **Changelog** | ✅ CHANGELOG.md updated with v${VERSION} |
           | **Release Notes** | ✅ Dynamic changelog from commit history |
 
           ## Quick Links
           - 🔗 [Release Page](${RELEASE_URL})
-          - 📋 [Commit History](https://github.com/${{ github.repository }}/commits/v${{ env.VERSION }})
+          - 📋 [Commit History](https://github.com/${GITHUB_REPOSITORY}/commits/v${VERSION})
           - 📦 [Action on Marketplace](https://github.com/marketplace/actions/setup-liquibase)
 
           ---
@@ -565,7 +582,7 @@ jobs:
           EOF
 
           echo "🎉 Release Summary:"
-          echo "- Version: v${{ env.VERSION }}"
+          echo "- Version: v${VERSION}"
           echo "- Method: $RELEASE_METHOD"
           echo "- Status: $RELEASE_STATUS"
           echo "- URL: $RELEASE_URL"
@@ -602,15 +619,27 @@ jobs:
       - name: Update major version tag
         env:
           GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           # Get the version that was just released
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
           else
             VERSION=$(node -p "require('./package.json').version")
           fi
           VERSION=${VERSION#v}
-          
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            exit 1
+          fi
+
+          # The floating major tag (v1, v2, ...) only moves on stable releases
+          if [[ "$VERSION" == *-* ]]; then
+            echo "Pre-release $VERSION: leaving the major tag where it is"
+            exit 0
+          fi
+
           # Extract major version (e.g., 1.2.3 -> 1)
           MAJOR_VERSION=$(echo "$VERSION" | cut -d. -f1)
           MAJOR_TAG="v$MAJOR_VERSION"

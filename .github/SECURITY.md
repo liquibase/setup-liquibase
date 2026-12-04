@@ -6,11 +6,12 @@ We currently support the following versions with security updates:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.x.x   | :white_check_mark: |
+| 3.x.x   | :white_check_mark: |
+| < 3.0   | :x:                |
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within this project, please send an email to [INSERT SECURITY EMAIL]. All security vulnerabilities will be promptly addressed.
+If you discover a security vulnerability within this project, please report it privately through GitHub: open the [Security tab](https://github.com/liquibase/setup-liquibase/security/advisories/new) and choose **Report a vulnerability**. Please do not open a public issue.
 
 Please include the following information in your report:
 - Type of issue (e.g. buffer overflow, SQL injection, cross-site scripting, etc.)
@@ -25,7 +26,7 @@ This information will help us triage your report more quickly.
 
 ## Security Updates
 
-Security updates will be released as patch versions (e.g., 1.0.1, 1.0.2, etc.) for the latest minor version. We recommend always using the latest version to ensure you have the most recent security fixes.
+Security updates will be released as patch versions (e.g., 3.0.1, 3.0.2, etc.) for the latest minor version. We recommend always using the latest version to ensure you have the most recent security fixes.
 
 ## Best Practices
 

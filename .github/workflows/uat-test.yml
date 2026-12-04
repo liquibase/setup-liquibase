@@ -263,6 +263,8 @@ jobs:
         echo "✅ Advanced integration scenarios completed"
     
     - name: Validate Enhanced Logging and Path Transformation
+      env:
+        EXPECTED_VERSION: ${{ inputs.community_version || '5.0.1' }}
       run: |
         echo "=== Enhanced Logging and Path Transformation Validation ==="
         
@@ -270,8 +272,8 @@ jobs:
         PATH_OUTPUT="${{ steps.setup-integration.outputs.liquibase-path }}"
         
         # Validate outputs
-        if [[ "$VERSION_OUTPUT" != *"${{ inputs.community_version || '5.0.1' }}"* ]]; then
-          echo "❌ Version output mismatch: expected ${{ inputs.community_version || '5.0.1' }}, got $VERSION_OUTPUT"
+        if [[ "$VERSION_OUTPUT" != *"$EXPECTED_VERSION"* ]]; then
+          echo "❌ Version output mismatch: expected $EXPECTED_VERSION, got $VERSION_OUTPUT"
           exit 1
         fi
         echo "✅ Version output validated: $VERSION_OUTPUT"
@@ -475,7 +477,7 @@ jobs:
     - name: Check Secure License Availability
       id: check-license
       run: |
-        if [ -n "${{ env.PRO_LICENSE_KEY }}" ]; then
+        if [ -n "$PRO_LICENSE_KEY" ]; then
           echo "has_license=true" >> $GITHUB_OUTPUT
           echo "✅ Liquibase license key available for testing"
         else
@@ -628,7 +630,7 @@ jobs:
     - name: Check Secure License Availability
       id: check-license
       run: |
-        if [ -n "${{ env.PRO_LICENSE_KEY }}" ]; then
+        if [ -n "$PRO_LICENSE_KEY" ]; then
           echo "has_license=true" >> $GITHUB_OUTPUT
           echo "✅ Liquibase license key available for RC testing"
         else
@@ -874,24 +876,28 @@ jobs:
     
     steps:
     - name: Generate UAT Test Summary
+      env:
+        TEST_SCOPE: ${{ inputs.test_scope }}
+        COMMUNITY_VERSION: ${{ inputs.community_version }}
+        SECURE_VERSION: ${{ inputs.secure_version }}
       run: |
         echo "# 🧪 UAT Testing Results Summary" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         
         # Add test scope information
-        if [ -n "${{ inputs.test_scope }}" ]; then
-          echo "**Test Scope**: ${{ inputs.test_scope }}" >> $GITHUB_STEP_SUMMARY
+        if [ -n "$TEST_SCOPE" ]; then
+          echo "**Test Scope**: $TEST_SCOPE" >> $GITHUB_STEP_SUMMARY
         else
           echo "**Test Scope**: Scheduled (full)" >> $GITHUB_STEP_SUMMARY
         fi
         
-        if [ -n "${{ inputs.community_version }}" ]; then
-          echo "**Community Version**: ${{ inputs.community_version }}" >> $GITHUB_STEP_SUMMARY
+        if [ -n "$COMMUNITY_VERSION" ]; then
+          echo "**Community Version**: $COMMUNITY_VERSION" >> $GITHUB_STEP_SUMMARY
         else
           echo "**Community Version**: 5.0.1 (default)" >> $GITHUB_STEP_SUMMARY
         fi
-        if [ -n "${{ inputs.secure_version }}" ]; then
-          echo "**Secure Version**: ${{ inputs.secure_version }}" >> $GITHUB_STEP_SUMMARY
+        if [ -n "$SECURE_VERSION" ]; then
+          echo "**Secure Version**: $SECURE_VERSION" >> $GITHUB_STEP_SUMMARY
         else
           echo "**Secure Version**: 5.0.3 (default)" >> $GITHUB_STEP_SUMMARY
         fi

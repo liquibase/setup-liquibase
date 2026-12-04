@@ -92,13 +92,20 @@ Single GitHub Action that installs Liquibase (Community or Secure editions) and 
 **Process**:
 1. **PRs merged** → Draft release updated automatically
 2. **Manual dispatch** → Multi-platform tests + Release published
-3. **Major tag automation** → v1 points to latest v1.x.x
+3. **Major tag automation** → v1 points to latest v1.x.x (stable releases only, a pre-release leaves the major tag where it is)
 
 **Key Features**:
 - Multi-platform testing (Ubuntu, Windows, macOS)
 - Dynamic changelog generation from commits
 - GitHub App token security
 - Automatic major version tag updates (v1 → v1.x.x)
+
+### Workflow Script Safety
+- Never put `${{ inputs.* }}`, `${{ github.ref_name }}`, `${{ github.head_ref }}`, step outputs or `${{ env.* }}` inside a `run:` script. GitHub expands them before bash parses the script, so the value runs as code.
+- Pass the value through the step's `env:` and use the quoted shell variable (`"$INPUT_VERSION"`). Values already in `GITHUB_ENV` are plain shell variables (`$VERSION`).
+- Validate anything written to `GITHUB_ENV` first. The release version must match `X.Y.Z` or `X.Y.Z-prerelease`.
+- `${{ }}` in `with:`, `env:`, `if:` and `name:` is fine.
+- CodeQL scans workflows (`actions` language in `.github/workflows/codeql.yml`) and flags this pattern.
 
 ### Release Process
 1. **Development**: PRs automatically update draft releases
