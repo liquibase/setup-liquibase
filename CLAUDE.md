@@ -101,10 +101,11 @@ Single GitHub Action that installs Liquibase (Community or Secure editions) and 
 - Automatic major version tag updates (v1 → v1.x.x)
 
 ### Workflow Script Safety
-- Never put `${{ inputs.* }}`, `${{ github.ref_name }}`, `${{ github.head_ref }}`, step outputs or `${{ env.* }}` inside a `run:` script. GitHub expands them before bash parses the script, so the value runs as code.
+- Never put `${{ inputs.* }}`, `${{ github.ref_name }}`, `${{ github.head_ref }}`, `${{ steps.*.outputs.* }}` or `${{ env.* }}` inside a `run:` script. GitHub expands them before bash parses the script, so the value runs as code.
 - Pass the value through the step's `env:` and use the quoted shell variable (`"$INPUT_VERSION"`). Values already in `GITHUB_ENV` are plain shell variables (`$VERSION`).
 - Validate anything written to `GITHUB_ENV` first. The release version must match `X.Y.Z` or `X.Y.Z-prerelease`.
 - `${{ }}` in `with:`, `env:`, `if:` and `name:` is fine.
+- Values GitHub sets from a fixed list (`steps.*.outcome`, `needs.*.result`, `matrix.*`) are fine in a script. The rule covers `steps.*.outputs.*`, which carry data.
 - CodeQL scans workflows (`actions` language in `.github/workflows/codeql.yml`) and flags this pattern.
 
 ### Release Process
