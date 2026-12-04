@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 **setup-liquibase** is a production-ready GitHub Action that installs Liquibase for CI/CD workflows. This action **replaces** the legacy `liquibase-github-actions` organization's individual command actions with a single, flexible setup action following GitHub Actions best practices.
 
 ### Project Status
-- **Status**: Production (v3.x active)
+- **Status**: Production (v2.x active)
 - **Replaces**: `../github-action-generator/` (deprecated)
 - **Users**: Public GitHub Actions marketplace + internal Liquibase teams
 - **Quality**: 83 comprehensive tests, multi-platform support
-- **Current Version**: 3.0.0 (supports Community, Secure editions; OSS and Pro for backward compatibility)
+- **Current Version**: 2.0.0 (supports Community, Secure editions; OSS and Pro for backward compatibility)
 
 ## Build and Development Commands
 
@@ -92,21 +92,13 @@ Single GitHub Action that installs Liquibase (Community or Secure editions) and 
 **Process**:
 1. **PRs merged** → Draft release updated automatically
 2. **Manual dispatch** → Multi-platform tests + Release published
-3. **Major tag automation** → v1 points to latest v1.x.x (stable releases only, a pre-release leaves the major tag where it is)
+3. **Major tag automation** → v1 points to latest v1.x.x
 
 **Key Features**:
 - Multi-platform testing (Ubuntu, Windows, macOS)
 - Dynamic changelog generation from commits
 - GitHub App token security
 - Automatic major version tag updates (v1 → v1.x.x)
-
-### Workflow Script Safety
-- Never put `${{ inputs.* }}`, `${{ github.ref_name }}`, `${{ github.head_ref }}`, `${{ steps.*.outputs.* }}` or `${{ env.* }}` inside a `run:` script. GitHub expands them before bash parses the script, so the value runs as code.
-- Pass the value through the step's `env:` and use the quoted shell variable (`"$INPUT_VERSION"`). Values already in `GITHUB_ENV` are plain shell variables (`$VERSION`).
-- Validate anything written to `GITHUB_ENV` first. The release version must match `X.Y.Z` or `X.Y.Z-prerelease`.
-- `${{ }}` in `with:`, `env:`, `if:` and `name:` is fine.
-- Values GitHub sets from a fixed list (`steps.*.outcome`, `needs.*.result`, `matrix.*`) are fine in a script. The rule covers `steps.*.outputs.*`, which carry data.
-- CodeQL scans workflows (`actions` language in `.github/workflows/codeql.yml`) and flags this pattern.
 
 ### Release Process
 1. **Development**: PRs automatically update draft releases
@@ -115,10 +107,9 @@ Single GitHub Action that installs Liquibase (Community or Secure editions) and 
 4. **Distribution**: `dist/index.js` automatically built and committed
 
 ### Version Strategy
-- **v3**: Current production releases
-- **v2**: Previous major (added Secure edition support)
+- **v2**: Current production releases (includes Secure edition support)
 - **Major tags**: v1, v2, etc. point to latest minor/patch within that major version
-- **Semantic Versioning**: Major.Minor.Patch (e.g., 3.0.0)
+- **Semantic Versioning**: Major.Minor.Patch (e.g., 2.0.0)
 
 ## Migration Context
 
@@ -134,7 +125,7 @@ This action replaces the `github-action-generator` approach:
 
 **New**: Single setup + flexible commands
 ```yaml
-- uses: liquibase/setup-liquibase@v3
+- uses: liquibase/setup-liquibase@v2
   with:
     version: '4.32.0'
     edition: 'community'

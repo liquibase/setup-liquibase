@@ -78,9 +78,6 @@ jobs:
     
     - name: Verify Installation and Platform Compatibility
       shell: bash
-      env:
-        VERSION_OUTPUT: ${{ steps.setup-liquibase.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.setup-liquibase.outputs.liquibase-path }}
       run: |
         echo "=== Cross-Platform Testing for ${{ matrix.os }} ==="
         
@@ -121,6 +118,8 @@ jobs:
         
         # Test 3: Action outputs validation
         echo "3. Validating action outputs..."
+        VERSION_OUTPUT="${{ steps.setup-liquibase.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.setup-liquibase.outputs.liquibase-path }}"
         
         if [ -z "$VERSION_OUTPUT" ]; then
           echo "❌ liquibase-version output not set"
@@ -266,11 +265,11 @@ jobs:
     - name: Validate Enhanced Logging and Path Transformation
       env:
         EXPECTED_VERSION: ${{ inputs.community_version || '5.0.1' }}
-        VERSION_OUTPUT: ${{ steps.setup-integration.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.setup-integration.outputs.liquibase-path }}
       run: |
         echo "=== Enhanced Logging and Path Transformation Validation ==="
         
+        VERSION_OUTPUT="${{ steps.setup-integration.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.setup-integration.outputs.liquibase-path }}"
         
         # Validate outputs
         if [[ "$VERSION_OUTPUT" != *"$EXPECTED_VERSION"* ]]; then
@@ -478,7 +477,7 @@ jobs:
     - name: Check Secure License Availability
       id: check-license
       run: |
-        if [ -n "$PRO_LICENSE_KEY" ]; then
+        if [ -n "${{ env.PRO_LICENSE_KEY }}" ]; then
           echo "has_license=true" >> $GITHUB_OUTPUT
           echo "✅ Liquibase license key available for testing"
         else
@@ -511,9 +510,6 @@ jobs:
     
     - name: Verify Secure Installation and Features
       if: steps.check-license.outputs.has_license == 'true'
-      env:
-        VERSION_OUTPUT: ${{ steps.setup-secure.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.setup-secure.outputs.liquibase-path }}
       run: |
         echo "=== Secure Edition Feature Testing ==="
 
@@ -528,6 +524,8 @@ jobs:
         # This provides basic validation that Secure edition is properly installed
 
         # Validate outputs
+        VERSION_OUTPUT="${{ steps.setup-secure.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.setup-secure.outputs.liquibase-path }}"
 
         if [ -z "$VERSION_OUTPUT" ]; then
           echo "❌ Secure version output not set"
@@ -558,10 +556,6 @@ jobs:
 
     - name: Verify Pro Edition Installation and Backward Compatibility
       if: steps.check-license.outputs.has_license == 'true'
-      env:
-        VERSION_OUTPUT: ${{ steps.setup-pro-compat.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.setup-pro-compat.outputs.liquibase-path }}
-        SECURE_VERSION: ${{ steps.setup-secure.outputs.liquibase-version }}
       run: |
         echo "=== Pro Edition Backward Compatibility Testing ==="
 
@@ -573,6 +567,8 @@ jobs:
         echo "Testing Pro edition backward compatibility with Secure..."
 
         # Validate outputs
+        VERSION_OUTPUT="${{ steps.setup-pro-compat.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.setup-pro-compat.outputs.liquibase-path }}"
 
         if [ -z "$VERSION_OUTPUT" ]; then
           echo "❌ Pro (compat) version output not set"
@@ -587,6 +583,7 @@ jobs:
         echo "✅ Pro (compat) path output: $PATH_OUTPUT"
 
         # Verify that pro edition uses the same binaries as secure edition
+        SECURE_VERSION="${{ steps.setup-secure.outputs.liquibase-version }}"
         if [ "$VERSION_OUTPUT" != "$SECURE_VERSION" ]; then
           echo "❌ Pro and Secure versions should be identical: Pro=$VERSION_OUTPUT, Secure=$SECURE_VERSION"
           exit 1
@@ -633,7 +630,7 @@ jobs:
     - name: Check Secure License Availability
       id: check-license
       run: |
-        if [ -n "$PRO_LICENSE_KEY" ]; then
+        if [ -n "${{ env.PRO_LICENSE_KEY }}" ]; then
           echo "has_license=true" >> $GITHUB_OUTPUT
           echo "✅ Liquibase license key available for RC testing"
         else
@@ -661,13 +658,12 @@ jobs:
 
     - name: Verify RC Installation
       if: steps.check-license.outputs.has_license == 'true'
-      env:
-        VERSION_OUTPUT: ${{ steps.rc-install.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.rc-install.outputs.liquibase-path }}
       run: |
         echo "=== RC/Pre-release Version Testing ==="
 
         # Verify the action completed and set outputs
+        VERSION_OUTPUT="${{ steps.rc-install.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.rc-install.outputs.liquibase-path }}"
 
         if [ -z "$VERSION_OUTPUT" ]; then
           echo "❌ RC version output not set"
@@ -698,12 +694,11 @@ jobs:
 
     - name: Verify Non-Semver RC Installation
       if: steps.check-license.outputs.has_license == 'true'
-      env:
-        VERSION_OUTPUT: ${{ steps.rc-nonsemver-install.outputs.liquibase-version }}
-        PATH_OUTPUT: ${{ steps.rc-nonsemver-install.outputs.liquibase-path }}
       run: |
         echo "=== Non-Semver RC Version Testing ==="
 
+        VERSION_OUTPUT="${{ steps.rc-nonsemver-install.outputs.liquibase-version }}"
+        PATH_OUTPUT="${{ steps.rc-nonsemver-install.outputs.liquibase-path }}"
 
         if [ -z "$VERSION_OUTPUT" ]; then
           echo "❌ Non-semver RC version output not set"
@@ -815,15 +810,12 @@ jobs:
         echo "✅ Second installation completed and validated"
     
     - name: Installation Consistency Analysis
-      env:
-        FIRST_VERSION: ${{ steps.fresh-install.outputs.liquibase-version }}
-        SECOND_VERSION: ${{ steps.second-install.outputs.liquibase-version }}
-        FIRST_PATH: ${{ steps.fresh-install.outputs.liquibase-path }}
-        SECOND_PATH: ${{ steps.second-install.outputs.liquibase-path }}
       run: |
         echo "=== Installation Consistency Analysis ==="
         
         # Compare outputs between first and second installs
+        FIRST_VERSION="${{ steps.fresh-install.outputs.liquibase-version }}"
+        SECOND_VERSION="${{ steps.second-install.outputs.liquibase-version }}"
         
         if [ "$FIRST_VERSION" != "$SECOND_VERSION" ]; then
           echo "❌ Version mismatch between installs: $FIRST_VERSION vs $SECOND_VERSION"
@@ -831,6 +823,8 @@ jobs:
         fi
         echo "✅ Version consistency verified: $FIRST_VERSION"
         
+        FIRST_PATH="${{ steps.fresh-install.outputs.liquibase-path }}"
+        SECOND_PATH="${{ steps.second-install.outputs.liquibase-path }}"
         
         echo "First install path: $FIRST_PATH"
         echo "Second install path: $SECOND_PATH"

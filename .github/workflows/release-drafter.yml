@@ -183,7 +183,7 @@ jobs:
             branch_name=${GITHUB_REF_NAME}
           fi
           modified_branch_name=$(echo "$branch_name" | tr '/' '_')
-          echo "thisBranchName=$modified_branch_name" >> "$GITHUB_ENV"
+          echo "thisBranchName=$modified_branch_name" >> $GITHUB_ENV
           echo "Branch name: $modified_branch_name"
 
       - name: Get latest merge SHA
@@ -200,7 +200,7 @@ jobs:
           echo "timeStamp=${timeStamp}" >> $GITHUB_ENV
           echo "Timestamp: $timeStamp"
 
-      # Inputs reach the script through env, never through ${{ }} in the script body:
+      # The input reaches the script through env, never through ${{ }} in the script body:
       # GitHub expands ${{ }} before bash parses the script, so the value would run as code.
       - name: Set version
         shell: bash
@@ -382,10 +382,10 @@ jobs:
           echo "" >> /tmp/changelog_entry.md
           echo "---" >> /tmp/changelog_entry.md
           echo "**Build Information:**" >> /tmp/changelog_entry.md
-          echo "- **Commit**: ${latestMergeSha}" >> /tmp/changelog_entry.md
+          echo "- **Commit**: ${{ env.latestMergeSha }}" >> /tmp/changelog_entry.md
           echo "- **Branch**: ${thisBranchName}" >> /tmp/changelog_entry.md
-          echo "- **Build**: #${GITHUB_RUN_NUMBER}" >> /tmp/changelog_entry.md
-          echo "- **Timestamp**: ${timeStamp}" >> /tmp/changelog_entry.md
+          echo "- **Build**: #${{ github.run_number }}" >> /tmp/changelog_entry.md
+          echo "- **Timestamp**: ${{ env.timeStamp }}" >> /tmp/changelog_entry.md
           
           # Update main CHANGELOG.md
           if [ -f CHANGELOG.md ]; then
@@ -514,14 +514,10 @@ jobs:
       - name: Generate Build Summary
         if: always()
         env:
-          FIND_DRAFT_OUTCOME: ${{ steps.find-draft.outputs.outcome }}
-          FIND_DRAFT_URL: ${{ steps.find-draft.outputs.html_url }}
-          CREATE_RELEASE_OUTCOME: ${{ steps.create-release.outcome }}
-          CREATE_RELEASE_URL: ${{ steps.create-release.outputs.html_url }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
           # Determine release status
-          if [ "$FIND_DRAFT_OUTCOME" == "success" ]; then
+          if [ "${{ steps.find-draft.outputs.outcome }}" == "success" ]; then
             if [ "$PUBLISH_RELEASE" == "true" ]; then
               RELEASE_METHOD="✅ Published from existing draft release"
               RELEASE_STATUS="published"
@@ -529,8 +525,8 @@ jobs:
               RELEASE_METHOD="✅ Updated existing draft release"
               RELEASE_STATUS="draft"
             fi
-            RELEASE_URL="$FIND_DRAFT_URL"
-          elif [ "$CREATE_RELEASE_OUTCOME" == "success" ]; then
+            RELEASE_URL="${{ steps.find-draft.outputs.html_url }}"
+          elif [ "${{ steps.create-release.outcome }}" == "success" ]; then
             if [ "$PUBLISH_RELEASE" == "true" ]; then
               RELEASE_METHOD="✅ Created and published new release"
               RELEASE_STATUS="published"
@@ -538,7 +534,7 @@ jobs:
               RELEASE_METHOD="✅ Created new draft release"
               RELEASE_STATUS="draft"
             fi
-            RELEASE_URL="$CREATE_RELEASE_URL"
+            RELEASE_URL="${{ steps.create-release.outputs.html_url }}"
           else
             RELEASE_METHOD="❌ Failed to create/update release"
             RELEASE_URL="N/A"
@@ -574,7 +570,7 @@ jobs:
 
           ## Quick Links
           - 🔗 [Release Page](${RELEASE_URL})
-          - 📋 [Commit History](https://github.com/${GITHUB_REPOSITORY}/commits/v${VERSION})
+          - 📋 [Commit History](https://github.com/${{ github.repository }}/commits/v${VERSION})
           - 📦 [Action on Marketplace](https://github.com/marketplace/actions/setup-liquibase)
 
           ---
@@ -628,18 +624,11 @@ jobs:
             VERSION=$(node -p "require('./package.json').version")
           fi
           VERSION=${VERSION#v}
-
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
             exit 1
           fi
-
-          # The floating major tag (v1, v2, ...) only moves on stable releases
-          if [[ "$VERSION" == *-* ]]; then
-            echo "Pre-release $VERSION: leaving the major tag where it is"
-            exit 0
-          fi
-
+          
           # Extract major version (e.g., 1.2.3 -> 1)
           MAJOR_VERSION=$(echo "$VERSION" | cut -d. -f1)
           MAJOR_TAG="v$MAJOR_VERSION"
