@@ -182,7 +182,7 @@ jobs:
           else
             branch_name=${GITHUB_REF_NAME}
           fi
-          modified_branch_name=$(echo "$branch_name" | tr '/' '_')
+          modified_branch_name=$(echo $branch_name | tr '/' '_')
           echo "thisBranchName=$modified_branch_name" >> $GITHUB_ENV
           echo "Branch name: $modified_branch_name"
 
@@ -200,8 +200,7 @@ jobs:
           echo "timeStamp=${timeStamp}" >> $GITHUB_ENV
           echo "Timestamp: $timeStamp"
 
-      # The input reaches the script through env, never through ${{ }} in the script body:
-      # GitHub expands ${{ }} before bash parses the script, so the value would run as code.
+      # Pass the input through env: ${{ }} in the script body would run as code.
       - name: Set version
         shell: bash
         env:
@@ -214,13 +213,12 @@ jobs:
             VERSION=$(node -p "require('./package.json').version")
           fi
           VERSION=${VERSION#v}
-          # VERSION is written to GITHUB_ENV and reused in later steps, so reject anything
-          # that is not X.Y.Z or X.Y.Z-prerelease before it gets there.
+          # Reject anything that is not X.Y.Z or X.Y.Z-prerelease before it reaches GITHUB_ENV
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease."
             exit 1
           fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "Release version: $VERSION"
 
       - name: Install dependencies
@@ -629,7 +627,7 @@ jobs:
           fi
           VERSION=${VERSION#v}
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease."
             exit 1
           fi
           
