@@ -138,45 +138,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
 
-  # Resolves and validates the release version once, in a job with no credentials.
-  # The release jobs read it from this job's output.
-  resolve-version:
-    name: Resolve Release Version
-    runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
-    permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-
-      # The input reaches the script through env, never through ${{ }} in the script body:
-      # GitHub expands ${{ }} before bash parses the script, so the value would run as code.
-      - name: Resolve version
-        id: version
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          # Fall back to package.json when no version was given
-          VERSION="${INPUT_VERSION:-$(jq -r .version package.json)}"
-          VERSION=${VERSION#v}
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Release version: $VERSION"
-
   # Full release process (runs on manual dispatch)
   create-release:
     name: Create & Publish Release
     runs-on: ubuntu-latest
-    needs: [build-and-test, resolve-version]
+    needs: [build-and-test]
     if: github.event_name == 'workflow_dispatch'
-    env:
-      VERSION: ${{ needs.resolve-version.outputs.version }}
     steps:
       - name: Get the GitHub App credentials from vault
         uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
@@ -232,6 +199,29 @@ jobs:
           timeStamp=$(date +'%Y-%m-%d %H:%M:%S %Z')
           echo "timeStamp=${timeStamp}" >> $GITHUB_ENV
           echo "Timestamp: $timeStamp"
+
+      # Inputs reach the script through env, never through ${{ }} in the script body:
+      # GitHub expands ${{ }} before bash parses the script, so the value would run as code.
+      - name: Set version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            # Get version from package.json if not provided
+            VERSION=$(node -p "require('./package.json').version")
+          fi
+          VERSION=${VERSION#v}
+          # VERSION is written to GITHUB_ENV and reused in later steps, so reject anything
+          # that is not X.Y.Z or X.Y.Z-prerelease before it gets there.
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Release version: $VERSION"
 
       - name: Install dependencies
         run: npm ci
@@ -601,9 +591,8 @@ jobs:
   update-major-tag:
     name: Update Major Version Tag
     runs-on: ubuntu-latest
-    needs: [build-and-test, resolve-version, create-release]
-    # The floating major tag (v1, v2, ...) only moves on stable releases, so a pre-release skips this job
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == 'true' && !contains(needs.resolve-version.outputs.version, '-')
+    needs: [build-and-test, create-release]
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_release == 'true'
     steps:
       - name: Get the GitHub App credentials from vault
         uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
@@ -630,8 +619,27 @@ jobs:
       - name: Update major version tag
         env:
           GITHUB_TOKEN: ${{ steps.get-token.outputs.token }}
-          VERSION: ${{ needs.resolve-version.outputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          # Get the version that was just released
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION=$(node -p "require('./package.json').version")
+          fi
+          VERSION=${VERSION#v}
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid version. Expected X.Y.Z or X.Y.Z-prerelease (an optional leading v is allowed)."
+            exit 1
+          fi
+
+          # The floating major tag (v1, v2, ...) only moves on stable releases
+          if [[ "$VERSION" == *-* ]]; then
+            echo "Pre-release $VERSION: leaving the major tag where it is"
+            exit 0
+          fi
+
           # Extract major version (e.g., 1.2.3 -> 1)
           MAJOR_VERSION=$(echo "$VERSION" | cut -d. -f1)
           MAJOR_TAG="v$MAJOR_VERSION"
