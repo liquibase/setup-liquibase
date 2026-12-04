@@ -120,14 +120,17 @@ jobs:
     # Verify outputs are set correctly
     - name: Verify Action Outputs
       shell: bash
+      env:
+        VERSION_OUTPUT: ${{ steps.setup-liquibase.outputs.liquibase-version }}
+        PATH_OUTPUT: ${{ steps.setup-liquibase.outputs.liquibase-path }}
       run: |
-        echo "Liquibase version: ${{ steps.setup-liquibase.outputs.liquibase-version }}"
-        echo "Liquibase path: ${{ steps.setup-liquibase.outputs.liquibase-path }}"
-        if [ -z "${{ steps.setup-liquibase.outputs.liquibase-version }}" ]; then
+        echo "Liquibase version: $VERSION_OUTPUT"
+        echo "Liquibase path: $PATH_OUTPUT"
+        if [ -z "$VERSION_OUTPUT" ]; then
           echo "liquibase-version output not set!"
           exit 1
         fi
-        if [ -z "${{ steps.setup-liquibase.outputs.liquibase-path }}" ]; then
+        if [ -z "$PATH_OUTPUT" ]; then
           echo "liquibase-path output not set!"
           exit 1
         fi
