@@ -139,14 +139,14 @@ template: |
   ```yaml
   steps:
     - name: Setup Liquibase
-      uses: liquibase/setup-liquibase@$RESOLVED_VERSION
+      uses: liquibase/setup-liquibase@v$RESOLVED_VERSION
       with:
         version: '5.0.0'
         edition: 'community'
   ```
 
   ### Build Information
-  - **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_VERSION
+  - **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
   - **GitHub Actions**: https://github.com/$OWNER/$REPOSITORY/actions
   - **Marketplace**: https://github.com/marketplace/actions/setup-liquibase
 

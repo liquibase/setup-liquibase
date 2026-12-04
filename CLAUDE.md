@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 **setup-liquibase** is a production-ready GitHub Action that installs Liquibase for CI/CD workflows. This action **replaces** the legacy `liquibase-github-actions` organization's individual command actions with a single, flexible setup action following GitHub Actions best practices.
 
 ### Project Status
-- **Status**: Production (v2.x active)
+- **Status**: Production (v3.x active)
 - **Replaces**: `../github-action-generator/` (deprecated)
 - **Users**: Public GitHub Actions marketplace + internal Liquibase teams
 - **Quality**: 83 comprehensive tests, multi-platform support
-- **Current Version**: 2.0.0 (supports Community, Secure editions; OSS and Pro for backward compatibility)
+- **Current Version**: 3.0.0 (supports Community, Secure editions; OSS and Pro for backward compatibility)
 
 ## Build and Development Commands
 
@@ -107,7 +107,7 @@ Single GitHub Action that installs Liquibase (Community or Secure editions) and 
 4. **Distribution**: `dist/index.js` automatically built and committed
 
 ### Version Strategy
-- **v2**: Current production releases (includes Secure edition support)
+- **v3**: Current production releases (Node.js 24 runtime)
 - **Major tags**: v1, v2, etc. point to latest minor/patch within that major version
 - **Semantic Versioning**: Major.Minor.Patch (e.g., 2.0.0)
 
