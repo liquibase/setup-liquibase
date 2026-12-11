@@ -530,14 +530,14 @@ jobs:
         aws-region: us-east-1
     - uses: liquibase/setup-liquibase@v3
       with:
-        version: '5.1.1'
+        version: '4.33.0'
         edition: 'secure'
     - name: Install AWS Secrets Manager Extension
       run: |
-        wget -O liquibase-aws-secretsmanager.jar https://repo1.maven.org/maven2/org/liquibase/ext/liquibase-secretsmanager-aws/1.0.6/liquibase-secretsmanager-aws-1.0.6.jar
+        wget -O liquibase-aws-extension.jar https://repo1.maven.org/maven2/org/liquibase/ext/liquibase-aws-extension/1.0.1/liquibase-aws-extension-1.0.1.jar
     - run: |
         liquibase \
-          --classpath=liquibase-aws-secretsmanager.jar \
+          --classpath=liquibase-aws-extension.jar \
           --license-key=aws-secrets,my-liquibase-secrets,license-key \
           update --changelog-file=changelog.xml
 ```
@@ -720,7 +720,7 @@ jobs:
 
     - uses: liquibase/setup-liquibase@v3
       with:
-        version: '5.1.1'
+        version: '4.33.0'
         edition: 'secure'
 
     - name: Download AWS Extension
@@ -770,8 +770,8 @@ jobs:
         
     - name: Test Migration
       run: |
-        liquibase update --changelog-file=changelog.xml --url=jdbc:h2:mem:test
-        liquibase rollback-count 1 --changelog-file=changelog.xml --url=jdbc:h2:mem:test
+        liquibase update --changelog-file=changelog.xml --url=jdbc:h2:file:./testdb
+        liquibase rollback-count 1 --changelog-file=changelog.xml --url=jdbc:h2:file:./testdb
 ```
 
 ## Security Considerations
@@ -859,11 +859,12 @@ If you're migrating from the official Liquibase GitHub Actions, here's how to co
   with:
     version: '5.0.3'
     edition: 'community'
-- run: liquibase update \
-    --changelog-file=changelog.xml \
-    --url=jdbc:h2:mem:test \
-    --username=sa \
-    --password=
+- run: |
+    liquibase update \
+      --changelog-file=changelog.xml \
+      --url=jdbc:h2:mem:test \
+      --username=sa \
+      --password=
 ```
 
 Note: The legacy actions (like `liquibase-github-actions/update`) are specialized actions for specific Liquibase commands. Our `setup-liquibase` action provides more flexibility by installing Liquibase and allowing you to run any Liquibase command directly.
