@@ -693,8 +693,11 @@ jobs:
           echo "::error::rc_version must look like X.Y.Z-RCn (e.g. 6.1.0-RC92) for the non-semver test"
           exit 1
         fi
-        echo "base=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-        echo "suffix=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+        BASE="${BASH_REMATCH[1]}"
+        {
+          echo "suffix=${BASH_REMATCH[2]}"
+          echo "url=https://repo.liquibase.com/non-releases/secure/${BASE}-{version}/liquibase-secure-${BASE}-{version}.{extension}"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Test Non-Semver RC Version with Custom Download URL
       if: steps.check-license.outputs.has_license == 'true'
@@ -703,7 +706,7 @@ jobs:
       with:
         version: ${{ steps.rc-split.outputs.suffix }}
         edition: 'secure'
-        download-url-base: 'https://repo.liquibase.com/non-releases/secure/${{ steps.rc-split.outputs.base }}-{version}/liquibase-secure-${{ steps.rc-split.outputs.base }}-{version}.{extension}'
+        download-url-base: ${{ steps.rc-split.outputs.url }}
       env:
         LIQUIBASE_LICENSE_KEY: ${{ env.PRO_LICENSE_KEY }}
 
