@@ -681,14 +681,29 @@ jobs:
         liquibase --version
         echo "✅ RC build installed and validated successfully"
 
+    # No non-semver build is published, so reuse the RC build above: put its X.Y.Z- prefix
+    # in the URL template and pass only the suffix (e.g. RC92), which is not valid semver.
+    - name: Split RC Version for Non-Semver Test
+      if: steps.check-license.outputs.has_license == 'true'
+      id: rc-split
+      env:
+        RC_VERSION: ${{ inputs.rc_version }}
+      run: |
+        if [[ ! "$RC_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([A-Za-z][0-9A-Za-z]*)$ ]]; then
+          echo "::error::rc_version must look like X.Y.Z-RCn (e.g. 6.1.0-RC92) for the non-semver test"
+          exit 1
+        fi
+        echo "base=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+        echo "suffix=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+
     - name: Test Non-Semver RC Version with Custom Download URL
       if: steps.check-license.outputs.has_license == 'true'
       id: rc-nonsemver-install
       uses: ./
       with:
-        version: '5-secure-release-test'
+        version: ${{ steps.rc-split.outputs.suffix }}
         edition: 'secure'
-        download-url-base: 'https://repo.liquibase.com/non-releases/secure/{version}/liquibase-secure-{version}.{extension}'
+        download-url-base: 'https://repo.liquibase.com/non-releases/secure/${{ steps.rc-split.outputs.base }}-{version}/liquibase-secure-${{ steps.rc-split.outputs.base }}-{version}.{extension}'
       env:
         LIQUIBASE_LICENSE_KEY: ${{ env.PRO_LICENSE_KEY }}
 
@@ -713,7 +728,7 @@ jobs:
         echo "✅ Non-semver RC path output: $PATH_OUTPUT"
 
         liquibase --version
-        echo "✅ Non-semver RC build (5-secure-release-test) installed and validated successfully"
+        echo "✅ Non-semver RC build ($VERSION_OUTPUT) installed and validated successfully"
 
     - name: Test Non-Semver Version Without Custom URL (Should Fail)
       uses: ./
